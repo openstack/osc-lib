@@ -196,9 +196,13 @@ class OSC_Config(config.OpenStackConfig):
                     p_opt, config['auth']
                 )
 
-            # if the plugin tells us that this value is required
-            # then error if it's doesn't exist now
-            if not winning_value and p_opt.required:
+            can_prompt = (
+                p_opt.prompt is not None and self._pw_callback is not None
+            )
+
+            # Required options may still be supplied by a prompt. Check other
+            # required options first so we do not prompt for unusable config.
+            if not winning_value and p_opt.required and not can_prompt:
                 msgs.append(
                     'Missing value {auth_key}'
                     ' required for auth plugin {plugin}'.format(
@@ -224,13 +228,10 @@ class OSC_Config(config.OpenStackConfig):
                     config['auth'][p_opt.dest] = winning_value
 
             # See if this needs a prompting
-            if (
-                'prompt' in vars(p_opt)
-                and p_opt.prompt is not None
-                and p_opt.dest not in config['auth']
-                and self._pw_callback is not None
-            ):
-                # Defer these until we know all required opts are present
+            if can_prompt and p_opt.dest not in config['auth']:
+                # Prompt for optional options too, for compatibility with
+                # keystoneauth versions that do not require a password.
+                # Defer until all non-promptable required opts are present.
                 prompt_options.append(p_opt)
 
         if msgs:

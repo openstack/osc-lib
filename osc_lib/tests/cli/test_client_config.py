@@ -10,6 +10,11 @@
 #   License for the specific language governing permissions and limitations
 #   under the License.
 
+from unittest import mock
+
+from keystoneauth1 import loading
+from openstack.config import exceptions as sdk_exceptions
+
 from osc_lib.cli import client_config
 from osc_lib.test import base
 
@@ -216,6 +221,110 @@ class TestOSCConfig(base.TestCase):
         self.assertEqual('fred', ret_config['auth']['username'])
         self.assertEqual('proj', ret_config['auth']['project_domain_id'])
         self.assertEqual('use', ret_config['auth']['user_domain_id'])
+
+    def test_validate_auth_prompt(self):
+        # Cover keystoneauth both before and after password becomes required.
+        for required in (False, True):
+            with self.subTest(required=required):
+                prompt = mock.Mock(return_value='prompted-password')
+                self.cloud._pw_callback = prompt
+                loader = mock.Mock()
+                loader.get_options.return_value = [
+                    loading.Opt(
+                        'password', required=required, prompt='Password: '
+                    ),
+                ]
+                config = {'auth_type': 'password', 'auth': {}}
+
+                result = self.cloud._validate_auth(config, loader)
+
+                self.assertEqual(
+                    'prompted-password', result['auth']['password']
+                )
+                prompt.assert_called_once_with('Password: ')
+
+    def test_validate_auth_password_supplied(self):
+        for required in (False, True):
+            with self.subTest(required=required):
+                prompt = mock.Mock()
+                self.cloud._pw_callback = prompt
+                loader = mock.Mock()
+                loader.get_options.return_value = [
+                    loading.Opt(
+                        'password', required=required, prompt='Password: '
+                    ),
+                ]
+                config = {
+                    'auth_type': 'password',
+                    'auth': {'password': 'supplied-password'},
+                }
+
+                result = self.cloud._validate_auth(config, loader)
+
+                self.assertEqual(
+                    'supplied-password', result['auth']['password']
+                )
+                prompt.assert_not_called()
+
+    def test_validate_auth_no_callback(self):
+        for required in (False, True):
+            with self.subTest(required=required):
+                self.cloud._pw_callback = None
+                loader = mock.Mock()
+                loader.get_options.return_value = [
+                    loading.Opt(
+                        'password', required=required, prompt='Password: '
+                    ),
+                ]
+                config = {'auth_type': 'password', 'auth': {}}
+
+                if required:
+                    exc = self.assertRaises(
+                        sdk_exceptions.OpenStackConfigException,
+                        self.cloud._validate_auth,
+                        config,
+                        loader,
+                    )
+                    self.assertEqual(
+                        'Missing value password required for auth plugin '
+                        'password',
+                        str(exc),
+                    )
+                else:
+                    result = self.cloud._validate_auth(config, loader)
+                    self.assertNotIn('password', result['auth'])
+
+    def test_validate_auth_missing_non_promptable_option(self):
+        # Do not prompt if another required option is missing, regardless of
+        # whether that option is examined before or after the password.
+        for password_first in (False, True):
+            with self.subTest(password_first=password_first):
+                prompt = mock.Mock()
+                self.cloud._pw_callback = prompt
+                loader = mock.Mock()
+                options = [
+                    loading.Opt('auth-url', required=True),
+                    loading.Opt(
+                        'password', required=True, prompt='Password: '
+                    ),
+                ]
+                loader.get_options.return_value = (
+                    options[::-1] if password_first else options
+                )
+                config = {'auth_type': 'password', 'auth': {}}
+
+                exc = self.assertRaises(
+                    sdk_exceptions.OpenStackConfigException,
+                    self.cloud._validate_auth,
+                    config,
+                    loader,
+                )
+
+                self.assertEqual(
+                    'Missing value auth-url required for auth plugin password',
+                    str(exc),
+                )
+                prompt.assert_not_called()
 
     def test_auth_config_hook_default(self):
         config = {}
