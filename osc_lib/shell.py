@@ -30,6 +30,7 @@ from cliff import commandmanager
 from cliff import complete
 from cliff import help
 from cliff import interactive
+from keystoneauth1 import session as ksa_session
 from oslo_utils import importutils
 from oslo_utils import strutils
 
@@ -82,7 +83,7 @@ class OpenStackShell(app.App):
     client_manager: clientmanager.ClientManager
 
     log = logging.getLogger(__name__)
-    timing_data: list[Any] = []
+    timing_data: list[ksa_session.RequestTiming] = []
     api_version: dict[str, str]
 
     def __init__(
@@ -531,7 +532,7 @@ class OpenStackShell(app.App):
                 # let the command decide whether we need a scoped token
                 self.client_manager.validate_scope()
             # Trigger the Identity client to initialize
-            self.client_manager.session.auth.auth_ref = (  # type: ignore
+            self.client_manager.session.auth.auth_ref = (  # type: ignore[union-attr]
                 self.client_manager.auth_ref
             )
         return

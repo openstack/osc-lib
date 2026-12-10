@@ -100,3 +100,26 @@ class TestTiming(base.TestCommand):
             ('Total', timing_elapsed),
         ]
         self.assertEqual(datalist, data)
+
+    def test_timing_list_missing_data(self):
+        self.app.timing_data = [
+            session.RequestTiming(
+                method=None,
+                url=None,
+                elapsed=datetime.timedelta(
+                    microseconds=timing_elapsed * 1000000
+                ),
+            )
+        ]
+        parsed_args = self.check_parser(self.cmd, [], [])
+
+        columns, data = self.cmd.take_action(parsed_args)
+
+        self.assertEqual(self.columns, columns)
+        self.assertEqual(
+            [
+                ('<unknown> <unknown>', timing_elapsed),
+                ('Total', timing_elapsed),
+            ],
+            data,
+        )

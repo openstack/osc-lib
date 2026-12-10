@@ -14,7 +14,6 @@
 """Timing Implementation"""
 
 import argparse
-from typing import Any
 
 from osc_lib.command import command
 
@@ -24,7 +23,7 @@ class Timing(command.Lister):
 
     def take_action(
         self, parsed_args: argparse.Namespace
-    ) -> tuple[tuple[str, ...], list[Any]]:
+    ) -> tuple[tuple[str, ...], list[tuple[str, float]]]:
         column_headers = (
             'URL',
             'Seconds',
@@ -35,7 +34,9 @@ class Timing(command.Lister):
         for td in self.app.timing_data:
             sec = td.elapsed.total_seconds()
             total += sec
-            results.append((td.method + ' ' + td.url, sec))
+            method = td.method if td.method is not None else '<unknown>'
+            url = td.url if td.url is not None else '<unknown>'
+            results.append((method + ' ' + url, sec))
         results.append(('Total', total))
         return (
             column_headers,
