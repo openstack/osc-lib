@@ -11,11 +11,15 @@
 # under the License.
 
 from collections.abc import Iterable, Mapping
+import io
 import json
+import logging
 import sys
-from typing import Any, Protocol
+from typing import Any, TextIO
 from unittest import mock
 
+from cliff import app
+from cliff import commandmanager
 import requests
 
 AUTH_URL = "https://example.com/identity"
@@ -30,12 +34,15 @@ TOKEN = 'foobar'  # noqa: S105
 IDENTITY_API_VERSION = '3'
 
 
-class FakeStdout:
+class FakeStdout(io.StringIO):
     def __init__(self) -> None:
+        super().__init__()
         self.content: list[str] = []
 
-    def write(self, text: str) -> None:
+    def write(self, text: str) -> int:
+        written = super().write(text)
         self.content.append(text)
+        return written
 
     def make_string(self) -> str:
         result = ''
@@ -44,52 +51,40 @@ class FakeStdout:
         return result
 
 
-# TODO(stephenfin): Replace with io.Writer when Python 3.14 is our minimum
-# supported version
-class IOWriterProtocol(Protocol):
-    def write(self, text: str) -> None: ...
-
-
-class LoggerProtocol(Protocol):
-    def debug(self, msg: str, *args: Any, **kwargs: Any) -> None: ...
-
-    def info(self, msg: str, *args: Any, **kwargs: Any) -> None: ...
-
-    def warning(self, msg: str, *args: Any, **kwargs: Any) -> None: ...
-
-    def error(self, msg: str, *args: Any, **kwargs: Any) -> None: ...
-
-    def critical(self, msg: str, *args: Any, **kwargs: Any) -> None: ...
-
-
-class FakeLog:
+class FakeLog(logging.Logger):
     def __init__(self) -> None:
-        self.messages: dict[str, str] = {}
+        super().__init__(__name__)
+        self.messages: dict[str, object] = {}
 
-    def debug(self, msg: str, *args: Any, **kwargs: Any) -> None:
+    def debug(self, msg: object, *args: Any, **kwargs: Any) -> None:
         self.messages['debug'] = msg
 
-    def info(self, msg: str, *args: Any, **kwargs: Any) -> None:
+    def info(self, msg: object, *args: Any, **kwargs: Any) -> None:
         self.messages['info'] = msg
 
-    def warning(self, msg: str, *args: Any, **kwargs: Any) -> None:
+    def warning(self, msg: object, *args: Any, **kwargs: Any) -> None:
         self.messages['warning'] = msg
 
-    def error(self, msg: str, *args: Any, **kwargs: Any) -> None:
+    def error(self, msg: object, *args: Any, **kwargs: Any) -> None:
         self.messages['error'] = msg
 
-    def critical(self, msg: str, *args: Any, **kwargs: Any) -> None:
+    def critical(self, msg: object, *args: Any, **kwargs: Any) -> None:
         self.messages['critical'] = msg
 
 
-class FakeApp:
+class FakeApp(app.App):
     client_manager: 'FakeClientManager'
 
-    def __init__(self, _stdout: IOWriterProtocol, _log: LoggerProtocol):
+    def __init__(self, _stdout: TextIO, _log: logging.Logger) -> None:
+        super().__init__(
+            description=None,
+            version=None,
+            command_manager=commandmanager.CommandManager('osc_lib.test'),
+            stdin=sys.stdin,
+            stdout=_stdout,
+            stderr=sys.stderr,
+        )
         self.api_version: dict[str, str] = {}
-        self.stdin = sys.stdin
-        self.stdout = _stdout or sys.stdout
-        self.stderr = sys.stderr
         self.log = _log
 
 
