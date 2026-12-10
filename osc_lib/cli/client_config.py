@@ -14,9 +14,10 @@
 """OpenStackConfig subclass for argument compatibility"""
 
 import logging
-from typing import Any
+from typing import Any, cast
 
 from keystoneauth1 import loading as ksa_loading
+from keystoneauth1 import plugin as ksa_plugin
 from openstack.config import exceptions as sdk_exceptions
 from openstack.config import loader as config
 from oslo_utils import strutils
@@ -250,11 +251,15 @@ class OSC_Config(config.OpenStackConfig):
 
         return config
 
-    # TODO(stephenfin): Add type once we have typing for SDK
-    def load_auth_plugin(self, config: dict[str, Any]) -> Any:
+    def load_auth_plugin(
+        self, config: dict[str, Any]
+    ) -> ksa_plugin.BaseAuthPlugin:
         """Get auth plugin and validate args"""
 
-        loader = self._get_auth_loader(config)
+        loader = cast(
+            ksa_loading.BaseLoader[ksa_plugin.BaseAuthPlugin],
+            self._get_auth_loader(config),
+        )
         config = self._validate_auth(config, loader)
         auth_plugin = loader.load_from_options(**config['auth'])
         return auth_plugin

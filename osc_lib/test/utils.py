@@ -10,6 +10,7 @@
 # License for the specific language governing permissions and limitations
 # under the License.
 
+from collections.abc import Iterable
 from typing import Any
 
 
@@ -17,4 +18,6 @@ class CompareBySet(list[Any]):
     """Class to compare value using set."""
 
     def __eq__(self, other: object) -> bool:
-        return set(self) == set(other)  # type: ignore
+        if not isinstance(other, Iterable):
+            return NotImplemented
+        return set(self) == set(other)

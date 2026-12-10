@@ -156,7 +156,7 @@ def calculate_header_and_attrs(
         return column_headers, attrs
 
 
-def env(*vars: str, **kwargs: Any) -> str | None:
+def env(*vars: str, **kwargs: object) -> str | None:
     """Search for the first defined of possibly many env vars
 
     Returns the first environment variable defined in vars, or
@@ -871,7 +871,7 @@ def get_osc_show_columns_for_sdk_resource(
     return tuple(sorted_display_columns), tuple(attr_columns)
 
 
-def is_uuid_like(value: Any) -> bool:
+def is_uuid_like(value: object) -> bool:
     """Returns validation of a value as a UUID.
 
     :param val: Value to verify
